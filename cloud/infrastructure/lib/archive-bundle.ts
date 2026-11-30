@@ -53,6 +53,20 @@ export function ownPackageLambdaCode(handlerDir: string): cdk.aws_lambda.Code {
 	return packagedLambdaCode(handlerDir, readPackageList(path.join(handlerDir, 'PACKAGE.txt')));
 }
 
+/**
+ * The same arrangement for a handler that imports nothing from the repository -- the tracker.
+ * Its directory's own .py files and nothing else.
+ *
+ * Not a bare Code.fromAsset(handlerDir): that zips the directory as it stands, and running the
+ * tests leaves a __pycache__ in it. The asset hash then changed on every test run, so a deploy
+ * that touched nothing in the tracker would have redeployed it with .pyc files from the
+ * workstation's Python inside. `cdk diff` showed exactly that on 2026-12-01; the cache was
+ * deleted before the deploy, so it never shipped.
+ */
+export function handlerOnlyLambdaCode(handlerDir: string): cdk.aws_lambda.Code {
+	return packagedLambdaCode(handlerDir, []);
+}
+
 function packagedLambdaCode(handlerDir: string, files: string[]): cdk.aws_lambda.Code {
 	return cdk.aws_lambda.Code.fromAsset(handlerDir, {
 		assetHashType: cdk.AssetHashType.OUTPUT,

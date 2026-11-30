@@ -24,7 +24,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Construct } from 'constructs';
-import { ownPackageLambdaCode } from './archive-bundle';
+import { handlerOnlyLambdaCode, ownPackageLambdaCode } from './archive-bundle';
 import { gateConfig } from './auth-stack';
 import { CloudConfig } from './config';
 
@@ -308,7 +308,7 @@ export class LiveStack extends cdk.Stack {
 		const trackerFn = new cdk.aws_lambda.Function(this, 'TrackerFn', {
 			runtime: cdk.aws_lambda.Runtime.PYTHON_3_12,
 			handler: 'handler.lambda_handler',
-			code: cdk.aws_lambda.Code.fromAsset(path.join(LAMBDA_DIR, 'tracker')),
+			code: handlerOnlyLambdaCode(path.join(LAMBDA_DIR, 'tracker')),
 			memorySize: 256,
 			timeout: cdk.Duration.seconds(10),
 			environment: { TABLE: trackerTable.tableName },

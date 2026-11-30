@@ -1627,5 +1627,40 @@ class TestTheTrackerPage(unittest.TestCase):
         self.assertIn("devices: 'devices.html'", self.ts)
 
 
+class TestPythonLambdaPackaging(unittest.TestCase):
+    """Every Python Lambda ships its .py files and nothing else.
+
+    A bare Code.fromAsset(dir) zips the directory as it stands, and this suite leaves a
+    __pycache__ in every handler directory it imports. So a test run changed the tracker's asset
+    hash, and `cdk diff` then offered to redeploy it, workstation .pyc files included, with
+    nothing in its code changed. archive-bundle.ts's helpers copy .py files by name, which rules
+    that out.
+    """
+    LIB = os.path.join(HERE, "cloud", "infrastructure", "lib")
+
+    def test_no_python_function_zips_its_directory_raw(self):
+        found = 0
+        for name in sorted(os.listdir(self.LIB)):
+            if not name.endswith(".ts"):
+                continue
+            with open(os.path.join(self.LIB, name)) as fh:
+                ts = fh.read()
+            for m in re.finditer(r"new cdk\.aws_lambda\.Function\(this, '(\w+)', \{", ts):
+                block = ts[m.end():]
+                runtime = re.search(r"runtime: cdk\.aws_lambda\.Runtime\.(\w+)", block).group(1)
+                if not runtime.startswith("PYTHON"):
+                    continue
+                found += 1
+                code = re.search(r"code: ([^\n]+)", block).group(1)
+                var = re.fullmatch(r"(\w+),", code)
+                if var:                      # `code: ingestCode,` -- read its definition
+                    code = re.search(r"const " + var.group(1) + r" = ([^\n]+)", ts).group(1)
+                self.assertNotIn("Code.fromAsset", code, f"{name} {m.group(1)}")
+                self.assertRegex(code, r"^(archive|ownPackage|handlerOnly)LambdaCode\(",
+                                 f"{name} {m.group(1)}")
+        # ingest, share, live, tracker. A count that drops means the regex stopped matching.
+        self.assertGreaterEqual(found, 4)
+
+
 if __name__ == "__main__":
     unittest.main()
